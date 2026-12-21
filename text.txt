@@ -1,0 +1,209 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>نوتة حساب شغل شمس الدين</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;padding:12px;
+ font-family:Tahoma,Arial;
+ background:linear-gradient(135deg,#092b65,#dceaff,#123d7a);
+ color:#102b5b
+}
+header{
+ text-align:center;background:#08265b;
+ color:white;padding:20px;
+ border:4px solid #d6ae50;border-radius:15px;
+}
+h1{margin:0;font-size:25px}
+header p{color:#ffd978;font-size:21px;font-weight:bold}
+main{max-width:950px;margin:auto}
+.box{
+ background:#fff;border:3px solid #c69b40;
+ border-radius:12px;padding:12px;margin:12px 0;
+}
+button{
+ background:#123d80;color:white;border:0;
+ padding:12px;border-radius:8px;font-size:15px;
+ margin:3px;cursor:pointer
+}
+input,textarea{
+ font:inherit;padding:9px;border:1px solid #aebed4;
+ border-radius:6px;background:#fff;
+}
+.contractor{width:100%;margin-top:8px}
+table{width:100%;border-collapse:collapse;min-width:680px}
+th,td{border:2px solid #244b83;padding:9px 4px;text-align:center}
+th{background:#0b326e;color:white}
+td{background:#fffdf5}
+td input[type=text],td input[type=date],td input[type=number]{
+ width:100%;min-width:0;text-align:center
+}
+input[type=radio]{width:18px;height:18px}
+.scroll{overflow-x:auto}
+textarea{width:100%;min-height:65px}
+.nav{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap}
+</style>
+</head>
+<body>
+
+<header>
+<h1>📒 نوتة حساب شغل</h1>
+<p>شمس الدين</p>
+</header>
+
+<main>
+
+<div class="box nav">
+<button onclick="move(-1)">السابق</button>
+<strong id="pageTitle">صفحة 1 من 100</strong>
+<button onclick="move(1)">التالي</button>
+</div>
+
+<div class="box">
+<strong>اسم المقاول:</strong>
+<input class="contractor" id="contractor" placeholder="اكتب اسم المقاول">
+</div>
+
+<div class="box scroll">
+<table>
+<thead>
+<tr>
+<th>اليوم والتاريخ</th>
+<th>أنا طلعت ولا لأ؟</th>
+<th>طلعت بالمكنة؟</th>
+<th>أخدت مصاريف كام؟</th>
+<th>صرفت من جيبي كام؟</th>
+</tr>
+</thead>
+<tbody id="days"></tbody>
+</table>
+</div>
+
+<div class="box">
+<strong>ملاحظات:</strong>
+<textarea id="notes" placeholder="اكتب ملاحظاتك"></textarea>
+</div>
+
+<div class="box">
+<button onclick="save()">حفظ الآن</button>
+<button onclick="clearPage()">مسح الصفحة الحالية</button>
+<button onclick="window.print()">طباعة الورقة</button>
+</div>
+
+</main>
+
+<script>
+const dayNames=[
+"السبت","الأحد","الاثنين",
+"الثلاثاء","الأربعاء","الخميس","الجمعة"
+];
+
+let page=1;
+let loading=false;
+
+function key(){
+ return "shams_notebook_page_"+page;
+}
+
+function createRows(data=[]){
+ const body=document.getElementById("days");
+ body.innerHTML="";
+
+ dayNames.forEach((day,i)=>{
+  let d=data[i]||{};
+  let tr=document.createElement("tr");
+
+  tr.innerHTML=`
+  <td>
+   ${day}
+   <input type="date" data-f="date">
+  </td>
+  <td>
+   <label><input type="radio" name="out${i}" value="نعم">نعم</label>
+   <label><input type="radio" name="out${i}" value="لا">لا</label>
+  </td>
+  <td>
+   <label><input type="radio" name="machine${i}" value="نعم">نعم</label>
+   <label><input type="radio" name="machine${i}" value="لا">لا</label>
+  </td>
+  <td><input type="number" min="0" placeholder="جنيه" data-f="received"></td>
+  <td><input type="number" min="0" placeholder="جنيه" data-f="pocket"></td>
+  `;
+
+  body.appendChild(tr);
+
+  tr.querySelector('[data-f="date"]').value=d.date||"";
+  tr.querySelector('[data-f="received"]').value=d.received||"";
+  tr.querySelector('[data-f="pocket"]').value=d.pocket||"";
+
+  if(d.out)
+   tr.querySelector(`input[name="out${i}"][value="${d.out}"]`).checked=true;
+
+  if(d.machine)
+   tr.querySelector(`input[name="machine${i}"][value="${d.machine}"]`).checked=true;
+ });
+}
+
+function collect(){
+ return [...document.querySelectorAll("#days tr")].map((tr,i)=>{
+  const val=f=>tr.querySelector(`[data-f="${f}"]`).value;
+  const radio=n=>tr.querySelector(`input[name="${n}${i}"]:checked`)?.value||"";
+  return {
+   date:val("date"),
+   out:radio("out"),
+   machine:radio("machine"),
+   received:val("received"),
+   pocket:val("pocket")
+  };
+ });
+}
+
+function save(){
+ const data={
+  contractor:document.getElementById("contractor").value,
+  notes:document.getElementById("notes").value,
+  days:collect()
+ };
+ localStorage.setItem(key(),JSON.stringify(data));
+}
+
+function load(){
+ loading=true;
+ const data=JSON.parse(localStorage.getItem(key())||"{}");
+ document.getElementById("contractor").value=data.contractor||"";
+ document.getElementById("notes").value=data.notes||"";
+ createRows(data.days||[]);
+ document.getElementById("pageTitle").textContent=
+ "صفحة "+page+" من 100";
+ loading=false;
+}
+
+function move(n){
+ save();
+ if(page+n<1||page+n>100)return;
+ page+=n;
+ load();
+}
+
+function clearPage(){
+ if(confirm("هل تريد مسح بيانات هذه الصفحة؟")){
+  localStorage.removeItem(key());
+  load();
+ }
+}
+
+document.addEventListener("input",()=>{
+ if(!loading)save();
+});
+document.addEventListener("change",()=>{
+ if(!loading)save();
+});
+
+load();
+</script>
+</body>
+</html>
